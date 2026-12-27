@@ -1,7 +1,5 @@
 use rand::RngExt;
-
-
-
+use crate::World;
 #[derive(Clone, PartialEq, Copy)]
 pub struct Colonist {
     pub x: f64,
@@ -10,7 +8,7 @@ pub struct Colonist {
     pub stress: f64,
     pub in_transit: bool,
     pub destination: (u64, u64),
-    pub move_speed : f64, // pixels per second
+    pub move_speed: f64, // pixels per second
 }
 
 fn step_toward(current: (f64, f64), target: (u64, u64), speed: f64) -> (f64, f64) {
@@ -30,8 +28,6 @@ fn step_toward(current: (f64, f64), target: (u64, u64), speed: f64) -> (f64, f64
 }
 
 impl Colonist {
-
-
     /// Move the particle one step and bounce it off the walls.
     pub fn move_to_dest(&mut self, dt: f64) {
         let speed = self.move_speed * dt;
@@ -53,12 +49,18 @@ impl Colonist {
     pub fn pick_random_dest(
         &mut self,
         rng: &mut rand::prelude::ThreadRng,
-        world_width: u64,
-        world_height: u64,
+        world: &World,
     ) {
         if !self.in_transit {
-            let x_dest = rng.random_range(0..=world_width - self.size as u64);
-            let y_dest = rng.random_range(0..=world_height - self.size as u64);
+            let x_tile = rng.random_range(0..world.vertical_tiles);
+            let y_tile = rng.random_range(0..world.horizontal_tiles);
+
+            let tile_width = world.window_width / world.vertical_tiles;
+            let tile_height = world.window_height / world.horizontal_tiles;
+            let x_dest = tile_width * x_tile + tile_width / 2;
+            let y_dest = tile_height * y_tile + tile_height / 2;
+            let x_dest = x_dest.saturating_sub(self.size / 2);
+            let y_dest = y_dest.saturating_sub(self.size / 2);
 
             self.destination = (x_dest, y_dest);
             self.in_transit = true;
