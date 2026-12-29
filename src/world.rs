@@ -1,34 +1,42 @@
 use crate::colonist::Colonist;
+use crate::tile::Tile;
+use enum_derived::Rand;
 const WIDTH: u64 = 1000;
 const HEIGHT: u64 = 1000;
 
 const HOR_TILES: u64 = 50;
 const VER_TILES: u64 = 50;
 
+use std::cmp::Ordering;
+use std::collections::BinaryHeap;
+
+#[derive(Copy, Clone, Eq, PartialEq)]
+struct Node {
+    index: usize,
+    f: u32, // Total estimated cost (g + h)
+    g: u32, // Cost from start to this node
+}
+
+// Reverse ordering so BinaryHeap acts as a min-heap based on `f` cost (with `g` as tie-breaker)
+impl Ord for Node {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other.f.cmp(&self.f).then_with(|| self.g.cmp(&other.g))
+    }
+}
+
+impl PartialOrd for Node {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 pub struct World {
     pub window_width: u64,
     pub window_height: u64,
-    pub horizontal_tiles: u64,
-    pub vertical_tiles: u64,
-}
+    pub rows: u64,
+    pub cols: u64,
 
-fn map_color(stress: f64, cold: [u8; 4], hot: [u8; 4]) -> [u8; 4] {
-    let r1 = cold[0] as f32;
-    let g1 = cold[1] as f32;
-    let b1 = cold[2] as f32;
-    let a1 = cold[3] as f32;
-
-    let r2 = hot[0] as f32;
-    let g2 = hot[1] as f32;
-    let b2 = hot[2] as f32;
-    let a2 = hot[3] as f32;
-
-    let r = (r1 + (r2 - r1) * stress as f32).round() as u8;
-    let g = (g1 + (g2 - g1) * stress as f32).round() as u8;
-    let b = (b1 + (b2 - b1) * stress as f32).round() as u8;
-    let a = (a1 + (a2 - a1) * stress as f32).round() as u8;
-
-    return [r, g, b, a];
+    pub tiles: Vec<Tile>,
 }
 
 impl World {
@@ -37,8 +45,16 @@ impl World {
             window_width: WIDTH,
             window_height: HEIGHT,
 
-            horizontal_tiles: HOR_TILES,
-            vertical_tiles: VER_TILES,
+            rows: HOR_TILES,
+            cols: VER_TILES,
+
+            tiles: vec![Tile::Grass; WIDTH as usize * HEIGHT as usize],
+        }
+    }
+
+    pub fn randomize_world(&mut self) {
+        for tile in &mut self.tiles {
+            tile.randomize_tile();
         }
     }
 
@@ -53,25 +69,44 @@ impl World {
         let h = self.window_height as usize;
         let pixels = frame.as_chunks_mut::<4>().0;
 
-        // 1. Fill background once
+        //  Fill background once
         pixels.fill(bg);
 
-        // 2. Draw tile borders (horizontal and vertical)
-        let tile_w = w / self.vertical_tiles as usize;
-        let tile_h = h / self.horizontal_tiles as usize;
+        //  Draw tiles
+        let tile_w = w / self.rows as usize;
+        let tile_h = h / self.cols as usize;
 
-        for y in (0..h).step_by(tile_h.max(1)) {
-            let row_start = y * w;
-            pixels[row_start..row_start + w].fill(border);
+        for (idx, &tile) in self.tiles.iter().enumerate() {
+            // grid coordinates of tiles from 1D array
+            let tx = idx % self.rows as usize;
+            let ty = idx / self.rows as usize;
+
+            // start of tile in screen pixels
+            let sx = tx * tile_w;
+            let sy = ty * tile_h;
+
+            //end of tile in screen pixels
+            let ex = (sx + tile_w).min(w);
+            let ey = (sy + tile_h).min(h);
+
+            // Fill the rectangular area defined by (sx, sy) to (ex, ey)
+            for y in sy..ey {
+                let row_start = y * w + sx;
+                pixels[row_start..row_start + (ex - sx)].fill(tile.color());
+            }
         }
 
-        for y in 0..h {
-            for x in (0..w).step_by(tile_w.max(1)) {
+        // Draw tile borders (horizontal and vertical)
+        for y in (0..h).step_by(tile_h.max(1)) {
+            pixels[y * w..(y + 1) * w].fill(border);
+        }
+        for x in (0..w).step_by(tile_w.max(1)) {
+            for y in 0..h {
                 pixels[y * w + x] = border;
             }
         }
 
-        // 3. Draw each particle's box (clamped to screen bounds)
+        // Draw each particle's box (clamped to screen bounds)
         for p in particles.iter() {
             let px = p.x.max(0.0) as usize;
             let py = p.y.max(0.0) as usize;
@@ -82,13 +117,115 @@ impl World {
             let y_start = py.min(h);
             let y_end = (py + size).min(h);
 
-            // Optional: wire up your `map_color` helper using `p.stress`
-            let p_color = map_color(p.stress, *color, [0xff, 0x00, 0x00, 0xff]);
-
             for y in y_start..y_end {
                 let row_start = y * w;
-                pixels[row_start + x_start..row_start + x_end].fill(p_color);
+                pixels[row_start + x_start..row_start + x_end].fill([0xff, 0xff, 0x00, 0xff]);
             }
         }
+    }
+
+    pub fn find_path(
+        &self,
+        start: (usize, usize),
+        goal: (usize, usize),
+    ) -> Option<Vec<(usize, usize)>> {
+        let cols = self.cols as usize;
+        let rows = self.rows as usize;
+        let size = cols * rows;
+        let start_idx = start.1 * cols + start.0;
+        let goal_idx = goal.1 * cols + goal.0;
+
+        if !self.tiles[start_idx].is_walkable() || !self.tiles[goal_idx].is_walkable() {
+            return None;
+        }
+
+        let mut open_set = BinaryHeap::new();
+        let mut g_score = vec![u32::MAX; size];
+        let mut came_from = vec![usize::MAX; size];
+
+        g_score[start_idx] = 0;
+        open_set.push(Node {
+            index: start_idx,
+            f: Self::heuristic(start, goal),
+            g: 0,
+        });
+
+        while let Some(current) = open_set.pop() {
+            if current.index == goal_idx {
+                let mut path = Vec::new();
+                let mut curr = goal_idx;
+                while curr != usize::MAX {
+                    path.push((curr % cols, curr / cols));
+                    if curr == start_idx {
+                        break;
+                    }
+                    curr = came_from[curr];
+                }
+                path.reverse();
+                return Some(path);
+            }
+
+            if current.g > g_score[current.index] {
+                continue;
+            }
+
+            let cx = current.index % cols;
+            let cy = current.index / cols;
+
+            // (nx, ny, step_cost, is_diagonal)
+            let neighbors = [
+                (cx.wrapping_sub(1), cy, 10, false),
+                (cx + 1, cy, 10, false),
+                (cx, cy.wrapping_sub(1), 10, false),
+                (cx, cy + 1, 10, false),
+                (cx.wrapping_sub(1), cy.wrapping_sub(1), 14, true),
+                (cx + 1, cy.wrapping_sub(1), 14, true),
+                (cx.wrapping_sub(1), cy + 1, 14, true),
+                (cx + 1, cy + 1, 14, true),
+            ];
+
+            for (nx, ny, cost, is_diagonal) in neighbors {
+                if nx >= cols || ny >= rows {
+                    continue;
+                }
+
+                let next_idx = ny * cols + nx;
+                if !self.tiles[next_idx].is_walkable() {
+                    continue;
+                }
+
+                // Prevent cutting corners around unwalkable tiles
+                if is_diagonal {
+                    let side1_walkable = self.tiles[cy * cols + nx].is_walkable();
+                    let side2_walkable = self.tiles[ny * cols + cx].is_walkable();
+                    if !side1_walkable || !side2_walkable {
+                        continue;
+                    }
+                }
+
+                let tentative_g = current.g + cost;
+
+                if tentative_g < g_score[next_idx] {
+                    came_from[next_idx] = current.index;
+                    g_score[next_idx] = tentative_g;
+                    let f = tentative_g + Self::heuristic((nx, ny), goal);
+                    open_set.push(Node {
+                        index: next_idx,
+                        f,
+                        g: tentative_g,
+                    });
+                }
+            }
+        }
+
+        None
+    }
+
+    // Octile distance scaled by 10/14 to match step costs
+    fn heuristic(a: (usize, usize), b: (usize, usize)) -> u32 {
+        let dx = a.0.abs_diff(b.0) as u32;
+        let dy = a.1.abs_diff(b.1) as u32;
+        let (min, max) = if dx < dy { (dx, dy) } else { (dy, dx) };
+        14 * min + 10 * (max - min)
     }
 }

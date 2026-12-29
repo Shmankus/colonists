@@ -1,14 +1,16 @@
 use crate::World;
 use rand::RngExt;
-#[derive(Clone, PartialEq, Copy)]
+#[derive(Clone, PartialEq)]
 pub struct Colonist {
     pub x: f64,
     pub y: f64,
     pub size: u64,
     pub stress: f64,
     pub in_transit: bool,
-    pub destination: (u64, u64),
+
     pub move_speed: f64, // pixels per second
+    pub path: Vec<(usize, usize)>,
+    pub path_step: usize,
 }
 
 fn step_toward(current: (f64, f64), target: (u64, u64), speed: f64) -> (f64, f64) {
@@ -16,7 +18,7 @@ fn step_toward(current: (f64, f64), target: (u64, u64), speed: f64) -> (f64, f64
     let dy = target.1 as f64 - current.1 as f64;
     let dist = (dx * dx + dy * dy).sqrt();
 
-    // Snap directly to target if within one step
+    // Snap directly to the target if it is reached within this movement step.
     if dist <= speed || dist == 0.0 {
         return (target.0 as f64, target.1 as f64);
     }
@@ -28,52 +30,67 @@ fn step_toward(current: (f64, f64), target: (u64, u64), speed: f64) -> (f64, f64
 }
 
 impl Colonist {
-    /// Move the particle one step and bounce it off the walls.
-    pub fn move_to_dest(&mut self, dt: f64) {
-        let speed = self.move_speed * dt;
-        let movement = step_toward(
-            (self.x, self.y),
-            (self.destination.0, self.destination.1),
-            speed,
+    pub fn get_tile_coords(&mut self, world: &World) -> (usize, usize) {
+        // Convert the colonist's pixel position into its current world tile.
+        return (
+            (self.x as u64 / (world.window_width / world.rows)) as usize,
+            (self.y as u64 / (world.window_width / world.rows)) as usize,
         );
-        self.x = movement.0;
-        self.y = movement.1;
-
-        if (self.destination.0 as f64 - self.x).abs() <= f64::EPSILON
-            && (self.destination.1 as f64 - self.y).abs() <= f64::EPSILON
-        {
-            self.in_transit = false;
-        }
     }
 
-    pub fn pick_random_dest(&mut self, rng: &mut rand::prelude::ThreadRng, world: &World) {
+    pub fn move_to_dest(&mut self, dt: f64, world: &World) {
+        // Do nothing unless the colonist is currently following a path.
         if !self.in_transit {
-            let x_tile = rng.random_range(0..world.vertical_tiles);
-            let y_tile = rng.random_range(0..world.horizontal_tiles);
+            return;
+        }
 
-            let tile_width = world.window_width / world.vertical_tiles;
-            let tile_height = world.window_height / world.horizontal_tiles;
-            let x_dest = tile_width * x_tile + tile_width / 2;
-            let y_dest = tile_height * y_tile + tile_height / 2;
-            let x_dest = x_dest.saturating_sub(self.size / 2);
-            let y_dest = y_dest.saturating_sub(self.size / 2);
+        // Get the next tile in the path, or finish the trip if the path is exhausted.
+        let Some(&(gx, gy)) = self.path.get(self.path_step) else {
+            self.in_transit = false;
+            self.path.clear();
+            self.path_step = 0;
+            return;
+        };
 
-            self.destination = (x_dest, y_dest);
-            self.in_transit = true;
+        // Calculate the tile's pixel-space target and move toward it for this frame.
+        let speed = self.move_speed * dt;
+        let target = (
+            (gx as u64 * (world.window_width / world.rows)) as u64,
+            (gy as u64 * (world.window_height / world.cols)) as u64,
+        );
+        let (nx, ny) = step_toward((self.x, self.y), target, speed);
+        self.x = nx;
+        self.y = ny;
+
+        // Snap to the waypoint once close enough, then advance to the next path step.
+        if (target.0 as f64 - self.x).hypot(target.1 as f64 - self.y) <= 0.05 {
+            self.x = target.0 as f64;
+            self.y = target.1 as f64;
+            self.path_step += 1;
+
+            // Clear the completed path and stop transit after reaching the final waypoint.
+            if self.path_step >= self.path.len() {
+                self.in_transit = false;
+                self.path.clear();
+                self.path_step = 0;
+            }
         }
     }
 
     pub fn live(&mut self, dt: f64, rng: &mut rand::prelude::ThreadRng, world: &World) {
-        self.move_to_dest(dt);
-        self.pick_random_dest(rng, world);
+        // Find and begin a new path when the colonist is not already traveling.
+        if !self.in_transit {
+            self.path = world
+                .find_path(
+                    self.get_tile_coords(world),
+                    (5, 5),
+                )
+                .unwrap_or_else(|| vec![(0, 0)]);
+            self.path_step = 0;
+            self.in_transit = true;
+        }
 
+        // Advance along the active path for this update.
+        self.move_to_dest(dt, world);
     }
 }
-
-// fn particle_to_mouse_physics(
-//     &mut self,
-//     particles: &mut [Particle],
-//     mousePos: (f32, f32),
-//     dt: f64,
-// ) {
-// }
