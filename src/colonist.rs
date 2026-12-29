@@ -52,11 +52,38 @@ impl Colonist {
             return;
         };
 
+        //Calculate current occupying tile speed based on 4 corners of the colonist's position.
+        let tile_w = (world.window_width / world.cols) as f64;
+        let tile_h = (world.window_height / world.rows) as f64;
+        // top left
+        let col = (self.x  / tile_w as f64) as usize;
+        let row = (self.y / tile_h as f64) as usize;
+        let tile_idx_tl = row * world.cols as usize + col;
+        let speed_mod_tl = world.tiles[tile_idx_tl].speed_modifier();
+        //top right
+        let col = ((self.x + tile_w - 1.0) / tile_w as f64) as usize;
+        let row = (self.y / tile_h as f64) as usize;
+        let tile_idx_tr = row * world.cols as usize + col;
+        let speed_mod_tr = world.tiles[tile_idx_tr].speed_modifier();
+        //bottom left
+        let col = (self.x / tile_w as f64) as usize;
+        let row = ((self.y + tile_h - 1.0)/ tile_h as f64) as usize;
+        let tile_idx_bl = row * world.cols as usize + col;
+        let speed_mod_bl = world.tiles[tile_idx_bl].speed_modifier();
+        //bottom right
+        let col = ((self.x + tile_w - 1.0)/ tile_w as f64) as usize;
+        let row = ((self.y + tile_h - 1.0)/ tile_h as f64) as usize;
+        let tile_idx_br = row * world.cols as usize + col;
+        let speed_mod_br = world.tiles[tile_idx_br].speed_modifier();
+
+        let speed = self.move_speed
+            * dt
+            * speed_mod_tl.min(speed_mod_tr).min(speed_mod_bl).min(speed_mod_br) ;
+
         // Calculate the tile's pixel-space target and move toward it for this frame.
-        let speed = self.move_speed * dt;
         let target = (
-            (gx as u64 * (world.window_width / world.rows)) as u64,
-            (gy as u64 * (world.window_height / world.cols)) as u64,
+            (gx as u64 * (world.window_width / world.cols)) as u64,
+            (gy as u64 * (world.window_height / world.rows)) as u64,
         );
         let (nx, ny) = step_toward((self.x, self.y), target, speed);
         self.x = nx;
@@ -80,14 +107,23 @@ impl Colonist {
     pub fn live(&mut self, dt: f64, rng: &mut rand::prelude::ThreadRng, world: &World) {
         // Find and begin a new path when the colonist is not already traveling.
         if !self.in_transit {
-            self.path = world
-                .find_path(
+            while true {
+                print!("{:?}", self.path);
+                let path = world.find_path(
                     self.get_tile_coords(world),
-                    (5, 5),
-                )
-                .unwrap_or_else(|| vec![(0, 0)]);
-            self.path_step = 0;
-            self.in_transit = true;
+                    (
+                        rng.random_range(0..(world.window_width / world.cols)) as usize,
+                        rng.random_range(0..(world.window_height / world.rows)) as usize,
+                    ),
+                );
+                if path.is_some() {
+                    self.path = path.unwrap();
+
+                    self.path_step = 0;
+                    self.in_transit = true;
+                    return;
+                }
+            }
         }
 
         // Advance along the active path for this update.

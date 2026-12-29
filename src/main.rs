@@ -40,14 +40,6 @@ fn main() -> Result<(), Error> {
 
     world.randomize_world();
 
-    print!(
-        "{:?}",
-        world.find_path((0, 0), (5, 5)).unwrap_or_else(|| {
-            eprintln!("No path found, defaulting to empty path");
-            Vec::new()
-        })
-    ); 
-
     // spawning random particles
     let mut colonists: Vec<Colonist> = Vec::with_capacity(NUM_COLONISTS as usize);
     let tile_width = world.window_width / world.cols;

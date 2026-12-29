@@ -29,7 +29,7 @@ impl Tile {
         match self {
             Self::Grass => 1.0,
             Self::Mud => 0.5,
-            Self::Wall => 0.0,
+            Self::Wall => 1.0,
         }
     }
 
