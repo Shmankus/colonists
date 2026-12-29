@@ -28,22 +28,8 @@ const PHYSICS_DT: Duration = Duration::from_micros(16_667);
 /// (e.g. dragging the window) from triggering hundreds of physics steps at once.
 const MAX_FRAME_TIME: Duration = Duration::from_millis(250);
 
-
-
 const NUM_COLONISTS: u64 = 50;
 
-
-
-
-
-struct Mouse {
-    x: f64,
-    y: f64,
-    x_vel: f64,
-    y_vel: f64,
-    left_mouse_down: bool,
-    left_mouse_pressed: bool,
-}
 
 fn main() -> Result<(), Error> {
     let mut rng: rand::prelude::ThreadRng = rand::rng();
@@ -52,7 +38,9 @@ fn main() -> Result<(), Error> {
 
     // spawning random particles
     let mut colonists: Vec<Colonist> = Vec::with_capacity(NUM_COLONISTS as usize);
-    let size = world.window_width / world.horizontal_tiles;
+    let tile_width = world.window_width / world.vertical_tiles;
+    let tile_height = world.window_height / world.horizontal_tiles;
+    let size = tile_width.min(tile_height);
 
     let max_x = (world.window_width as f64 - size as f64).max(0.0);
     let max_y = (world.window_height as f64 - size as f64).max(0.0);
@@ -65,23 +53,14 @@ fn main() -> Result<(), Error> {
             stress: 0.0,
             destination: (0, 0),
             in_transit: false,
-            move_speed: 15.0,
+            move_speed: 55.0,
         };
-        p.pick_random_dest(&mut rng, world.window_width, world.window_height);
+        p.pick_random_dest(&mut rng, &world);
         colonists.push(p);
     }
     println!("Particles Spawned: {}", colonists.len());
 
-    // println!("Obstacles Spawned: {}", obstacles.len());
 
-    let mut mouse = Mouse {
-        x: 0.0,
-        y: 0.0,
-        x_vel: 0.0,
-        y_vel: 0.0,
-        left_mouse_down: false,
-        left_mouse_pressed: false,
-    };
 
     env_logger::init();
     let event_loop = EventLoop::new().unwrap();
@@ -128,16 +107,7 @@ fn main() -> Result<(), Error> {
             }
             Event::WindowEvent { event, .. } => {
                 if input.process_window_event(&event) {
-                    // Save current mouse x and y
-                    if let Some((x, y)) = input.cursor() {
-                        mouse.x = x as f64;
-                        mouse.y = y as f64;
-                    }
-                    // left mouse button down
-                    mouse.left_mouse_down = input.mouse_held(MouseButton::Left);
-                    // left mouse button pressed
-                    mouse.left_mouse_pressed = input.mouse_pressed(MouseButton::Left);
-                    // closes app
+                  
                     if input.key_pressed(KeyCode::Escape) || input.close_requested() {
                         elwt.exit();
                         return;
@@ -157,16 +127,16 @@ fn main() -> Result<(), Error> {
                     let mut draw_duration = Duration::ZERO;
                     // let mut physics_steps = 0u32;
 
-                    if !mouse.left_mouse_down {
-                        dragged_obstacle = None;
-                    }
+      
 
                     while accumulator >= PHYSICS_DT {
                         let dt = PHYSICS_DT.as_secs_f64();
 
                         let start = Instant::now();
                         for p in &mut colonists {
-                            p.move_to_dest(dt);
+
+                            p.live(dt, &mut rng, &world);
+                            
                         }
                         world_physics_time += start.elapsed();
 
@@ -180,11 +150,11 @@ fn main() -> Result<(), Error> {
                     let mut out = io::stdout().lock();
                     write!(
                         out,
-                        "\r\x1b[Object: {:.2} Mouse_Held: {:.5} | World: {:.2}ms | P2P: {:.2}ms | \
+                        "\r\x1b[Object: {:.2} | World: {:.2}ms | P2P: {:.2}ms | \
                         Draw: {:.2}ms |",
                         // physics_steps,
                         obstacle_physics_time.as_secs_f64() * 1000.0,
-                        mouse.left_mouse_down,
+               
                         world_physics_time.as_secs_f64() * 1000.0,
                         particle_physics_time.as_secs_f64() * 1000.0,
                         draw_duration.as_secs_f64() * 1000.0

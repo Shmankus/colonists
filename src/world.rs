@@ -2,8 +2,8 @@ use crate::colonist::Colonist;
 const WIDTH: u64 = 1000;
 const HEIGHT: u64 = 1000;
 
-const HOR_TILES: u64 = 20;
-const VER_TILES: u64 = 21;
+const HOR_TILES: u64 = 50;
+const VER_TILES: u64 = 50;
 
 pub struct World {
     pub window_width: u64,
@@ -47,7 +47,7 @@ impl World {
     /// Assumes the default texture format: `wgpu::TextureFormat::Rgba8UnormSrgb`
     pub fn draw(&self, frame: &mut [u8], particles: &[Colonist], color: &[u8; 4]) {
         let bg: [u8; 4] = [0x00, 0x00, 0x00, 0xff];
-        let border: [u8; 4] = [0xff, 0xff, 0xff, 0xff];
+        let border: [u8; 4] = [0x44, 0x44, 0x44, 0xff];
 
         let w = self.window_width as usize;
         let h = self.window_height as usize;
