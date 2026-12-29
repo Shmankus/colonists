@@ -1,5 +1,5 @@
-use rand::RngExt;
 use crate::World;
+use rand::RngExt;
 #[derive(Clone, PartialEq, Copy)]
 pub struct Colonist {
     pub x: f64,
@@ -46,11 +46,7 @@ impl Colonist {
         }
     }
 
-    pub fn pick_random_dest(
-        &mut self,
-        rng: &mut rand::prelude::ThreadRng,
-        world: &World,
-    ) {
+    pub fn pick_random_dest(&mut self, rng: &mut rand::prelude::ThreadRng, world: &World) {
         if !self.in_transit {
             let x_tile = rng.random_range(0..world.vertical_tiles);
             let y_tile = rng.random_range(0..world.horizontal_tiles);
@@ -65,6 +61,12 @@ impl Colonist {
             self.destination = (x_dest, y_dest);
             self.in_transit = true;
         }
+    }
+
+    pub fn live(&mut self, dt: f64, rng: &mut rand::prelude::ThreadRng, world: &World) {
+        self.move_to_dest(dt);
+        self.pick_random_dest(rng, world);
+
     }
 }
 

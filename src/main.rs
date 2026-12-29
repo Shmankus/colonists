@@ -28,13 +28,7 @@ const PHYSICS_DT: Duration = Duration::from_micros(16_667);
 /// (e.g. dragging the window) from triggering hundreds of physics steps at once.
 const MAX_FRAME_TIME: Duration = Duration::from_millis(250);
 
-
-
 const NUM_COLONISTS: u64 = 50;
-
-
-
-
 
 
 fn main() -> Result<(), Error> {
@@ -59,7 +53,7 @@ fn main() -> Result<(), Error> {
             stress: 0.0,
             destination: (0, 0),
             in_transit: false,
-            move_speed: 15.0,
+            move_speed: 55.0,
         };
         p.pick_random_dest(&mut rng, &world);
         colonists.push(p);
@@ -140,7 +134,9 @@ fn main() -> Result<(), Error> {
 
                         let start = Instant::now();
                         for p in &mut colonists {
-                            p.move_to_dest(dt);
+
+                            p.live(dt, &mut rng, &world);
+                            
                         }
                         world_physics_time += start.elapsed();
 
