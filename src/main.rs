@@ -31,7 +31,7 @@ const PHYSICS_DT: Duration = Duration::from_micros(16_667);
 /// (e.g. dragging the window) from triggering hundreds of physics steps at once.
 const MAX_FRAME_TIME: Duration = Duration::from_millis(250);
 
-const NUM_COLONISTS: u64 = 1;
+const NUM_COLONISTS: u64 = 12;
 
 struct Mouse {
     x: u64,
@@ -62,6 +62,8 @@ fn main() -> Result<(), Error> {
     let max_y = (world.window_height as f64 - size as f64).max(0.0);
 
 
+
+    for i in 0..NUM_COLONISTS {
     let valid_tile = world.find_random_walkable(&mut rng).unwrap_or(&world.tiles[0]);
 
     let mut p = Colonist {
@@ -76,6 +78,9 @@ fn main() -> Result<(), Error> {
     };
     // p.pick_random_dest(&mut rng, &world);
     colonists.push(p);
+
+
+    }
 
     println!("Particles Spawned: {}", colonists.len());
 

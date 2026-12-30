@@ -56,7 +56,7 @@ impl Colonist {
         let tile_w = (world.window_width / world.cols) as f64;
         let tile_h = (world.window_height / world.rows) as f64;
         // top left
-        let col = (self.x  / tile_w as f64) as usize;
+        let col = (self.x / tile_w as f64) as usize;
         let row = (self.y / tile_h as f64) as usize;
         let tile_idx_tl = row * world.cols as usize + col;
         let speed_mod_tl = world.tiles[tile_idx_tl].speed_modifier();
@@ -67,18 +67,21 @@ impl Colonist {
         let speed_mod_tr = world.tiles[tile_idx_tr].speed_modifier();
         //bottom left
         let col = (self.x / tile_w as f64) as usize;
-        let row = ((self.y + tile_h - 1.0)/ tile_h as f64) as usize;
+        let row = ((self.y + tile_h - 1.0) / tile_h as f64) as usize;
         let tile_idx_bl = row * world.cols as usize + col;
         let speed_mod_bl = world.tiles[tile_idx_bl].speed_modifier();
         //bottom right
-        let col = ((self.x + tile_w - 1.0)/ tile_w as f64) as usize;
-        let row = ((self.y + tile_h - 1.0)/ tile_h as f64) as usize;
+        let col = ((self.x + tile_w - 1.0) / tile_w as f64) as usize;
+        let row = ((self.y + tile_h - 1.0) / tile_h as f64) as usize;
         let tile_idx_br = row * world.cols as usize + col;
         let speed_mod_br = world.tiles[tile_idx_br].speed_modifier();
 
         let speed = self.move_speed
             * dt
-            * speed_mod_tl.min(speed_mod_tr).min(speed_mod_bl).min(speed_mod_br) ;
+            * speed_mod_tl
+                .min(speed_mod_tr)
+                .min(speed_mod_bl)
+                .min(speed_mod_br);
 
         // Calculate the tile's pixel-space target and move toward it for this frame.
         let target = (
@@ -109,12 +112,13 @@ impl Colonist {
         if !self.in_transit {
             while true {
                 print!("{:?}", self.path);
+
+                let valid_tile = world
+                    .find_random_walkable(rng)
+                    .unwrap_or(&world.tiles[0]);
                 let path = world.find_path(
                     self.get_tile_coords(world),
-                    (
-                        rng.random_range(0..(world.window_width / world.cols)) as usize,
-                        rng.random_range(0..(world.window_height / world.rows)) as usize,
-                    ),
+                    (valid_tile.x, valid_tile.y),
                 );
                 if path.is_some() {
                     self.path = path.unwrap();
