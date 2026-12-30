@@ -22,45 +22,62 @@ use colonist::Colonist;
 mod world;
 use world::World;
 
+mod tile;
+use tile::Tile;
+
 /// How much simulated time one physics step covers (60 steps per second).
 const PHYSICS_DT: Duration = Duration::from_micros(16_667);
 /// Most real time we'll try to catch up on in one frame. Stops a long stall
 /// (e.g. dragging the window) from triggering hundreds of physics steps at once.
 const MAX_FRAME_TIME: Duration = Duration::from_millis(250);
 
-const NUM_COLONISTS: u64 = 50;
+const NUM_COLONISTS: u64 = 1;
 
+struct Mouse {
+    x: u64,
+    y: u64,
+    left_mouse_down: bool,
+    left_mouse_pressed: bool,
+}
 
 fn main() -> Result<(), Error> {
     let mut rng: rand::prelude::ThreadRng = rand::rng();
+    let mut world = World::new();
+    world.randomize_world();
 
-    let world = World::new();
+    let mut mouse = Mouse {
+        x: 0,
+        y: 0,
+        left_mouse_down: false,
+        left_mouse_pressed: false,
+    };
 
     // spawning random particles
     let mut colonists: Vec<Colonist> = Vec::with_capacity(NUM_COLONISTS as usize);
-    let tile_width = world.window_width / world.vertical_tiles;
-    let tile_height = world.window_height / world.horizontal_tiles;
+    let tile_width = world.window_width / world.cols;
+    let tile_height = world.window_height / world.rows;
     let size = tile_width.min(tile_height);
 
     let max_x = (world.window_width as f64 - size as f64).max(0.0);
     let max_y = (world.window_height as f64 - size as f64).max(0.0);
 
-    for _ in 0..NUM_COLONISTS {
-        let mut p = Colonist {
-            size,
-            x: rng.random_range(0.0..=max_x),
-            y: rng.random_range(0.0..=max_y),
-            stress: 0.0,
-            destination: (0, 0),
-            in_transit: false,
-            move_speed: 55.0,
-        };
-        p.pick_random_dest(&mut rng, &world);
-        colonists.push(p);
-    }
+
+    let valid_tile = world.find_random_walkable(&mut rng).unwrap_or(&world.tiles[0]);
+
+    let mut p = Colonist {
+        size,
+        x: (valid_tile.x as u64 * (world.window_width/world.cols)) as f64,
+        y: (valid_tile.y as u64 * (world.window_height/world.rows)) as f64,
+        stress: 0.0,
+        in_transit: false,
+        move_speed: 55.0,
+        path: vec![(0, 0)],
+        path_step: 0,
+    };
+    // p.pick_random_dest(&mut rng, &world);
+    colonists.push(p);
+
     println!("Particles Spawned: {}", colonists.len());
-
-
 
     env_logger::init();
     let event_loop = EventLoop::new().unwrap();
@@ -94,8 +111,6 @@ fn main() -> Result<(), Error> {
     let mut last_frame = Instant::now();
     let mut accumulator = Duration::ZERO;
 
-    let mut dragged_obstacle: Option<(usize, f64, f64)> = None;
-
     #[allow(deprecated)]
     let res = event_loop.run(|event, elwt| {
         match event {
@@ -107,11 +122,20 @@ fn main() -> Result<(), Error> {
             }
             Event::WindowEvent { event, .. } => {
                 if input.process_window_event(&event) {
-                  
                     if input.key_pressed(KeyCode::Escape) || input.close_requested() {
                         elwt.exit();
                         return;
                     }
+                    if let Some((x, y)) = input.cursor() {
+                        
+                        mouse.x = x as u64 ;
+                        mouse.y = y  as u64;
+                    }
+                    // left mouse button down
+                    mouse.left_mouse_down = input.mouse_held(MouseButton::Left);
+                    // left mouse button pressed
+                    mouse.left_mouse_pressed = input.mouse_pressed(MouseButton::Left);
+                    // closes app
                 }
 
                 // Draw the current frame
@@ -127,16 +151,12 @@ fn main() -> Result<(), Error> {
                     let mut draw_duration = Duration::ZERO;
                     // let mut physics_steps = 0u32;
 
-      
-
                     while accumulator >= PHYSICS_DT {
                         let dt = PHYSICS_DT.as_secs_f64();
 
                         let start = Instant::now();
                         for p in &mut colonists {
-
                             p.live(dt, &mut rng, &world);
-                            
                         }
                         world_physics_time += start.elapsed();
 
@@ -147,14 +167,23 @@ fn main() -> Result<(), Error> {
                     world.draw(pixels.frame_mut(), &colonists, &[0x00, 0x44, 0x00, 0xff]);
                     draw_duration += start.elapsed();
 
+
+
+                    if mouse.left_mouse_down{
+                        print!("{:?}", world.tile_from_coordinates(mouse.x,mouse.y))
+                
+                    }
+
+
+
                     let mut out = io::stdout().lock();
                     write!(
                         out,
-                        "\r\x1b[Object: {:.2} | World: {:.2}ms | P2P: {:.2}ms | \
+                        "\r\x1b[ Path_Step: {:.2} | Object: {:.2} | World: {:.2}ms | P2P: {:.2}ms | \
                         Draw: {:.2}ms |",
                         // physics_steps,
+                        colonists[0].path_step,
                         obstacle_physics_time.as_secs_f64() * 1000.0,
-               
                         world_physics_time.as_secs_f64() * 1000.0,
                         particle_physics_time.as_secs_f64() * 1000.0,
                         draw_duration.as_secs_f64() * 1000.0
