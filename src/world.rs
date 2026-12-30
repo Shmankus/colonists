@@ -6,8 +6,10 @@ use std::collections::HashSet;
 const WIDTH: u64 = 1000;
 const HEIGHT: u64 = 1000;
 
-const HOR_TILES: u64 = 50;
-const VER_TILES: u64 = 50;
+const TILE_SIZE: u64 = 5;
+
+const HOR_TILES: u64 = WIDTH / TILE_SIZE;
+const VER_TILES: u64 = HEIGHT / TILE_SIZE;
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -67,15 +69,17 @@ impl World {
 
     pub fn tile_from_coordinates(&self, x: u64, y: u64) -> Option<&Tile> {
         return Some(
-            &self.tiles[((y.min(self.window_height-1) / (self.window_height / self.rows)) * self.cols
-                + (x.min(self.window_width -1) / (self.window_width / self.rows))) as usize],
+            &self.tiles[((y.min(self.window_height - 1) / (self.window_height / self.rows))
+                * self.cols
+                + (x.min(self.window_width - 1) / (self.window_width / self.rows)))
+                as usize],
         );
     }
 
     pub fn find_random_walkable(&self, rng: &mut rand::prelude::ThreadRng) -> Option<&Tile> {
         while true {
             let target = rng.random_range(0..self.tiles.len());
-            if self.tiles[target].is_walkable(){
+            if self.tiles[target].is_walkable() {
                 return Some(&self.tiles[target]);
             }
         }
