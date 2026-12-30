@@ -1,6 +1,7 @@
 use crate::colonist::Colonist;
-use crate::tile::Tile;
+use crate::tile::{Tile, TileKind};
 use enum_derived::Rand;
+use std::collections::HashSet;
 const WIDTH: u64 = 1000;
 const HEIGHT: u64 = 1000;
 
@@ -41,20 +42,43 @@ pub struct World {
 
 impl World {
     pub fn new() -> Self {
+        let rows = HOR_TILES as usize;
+        let cols = VER_TILES as usize;
+
+        let tiles = (0..rows)
+            .flat_map(|y| {
+                (0..cols).map(move |x| Tile {
+                    x,
+                    y,
+                    kind: TileKind::Grass,
+                })
+            })
+            .collect();
+
         Self {
             window_width: WIDTH,
             window_height: HEIGHT,
-
             rows: HOR_TILES,
             cols: VER_TILES,
-
-            tiles: vec![Tile::Grass; WIDTH as usize * HEIGHT as usize],
+            tiles,
         }
     }
 
+    pub fn tile_from_coordinates(&self, x: u64, y: u64) -> Option<&Tile> {
+        return Some(
+            &self.tiles[((y.min(self.window_height-1) / (self.window_height / self.rows)) * self.cols
+                + (x.min(self.window_width -1) / (self.window_width / self.rows))) as usize],
+        );
+    }
+
+    // pub fn find_random_walkable(&mut self, rng: &mut rand::prelude::ThreadRng) {
+    //     let mut set: HashSet<usize> = HashSet::new();
+    //     while true {}
+    // }
+
     pub fn randomize_world(&mut self) {
         for tile in &mut self.tiles {
-            tile.randomize_tile();
+            tile.randomize_kind();
         }
     }
 

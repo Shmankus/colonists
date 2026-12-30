@@ -33,12 +33,24 @@ const MAX_FRAME_TIME: Duration = Duration::from_millis(250);
 
 const NUM_COLONISTS: u64 = 1;
 
+struct Mouse {
+    x: u64,
+    y: u64,
+    left_mouse_down: bool,
+    left_mouse_pressed: bool,
+}
+
 fn main() -> Result<(), Error> {
     let mut rng: rand::prelude::ThreadRng = rand::rng();
-
     let mut world = World::new();
-
     world.randomize_world();
+
+    let mut mouse = Mouse {
+        x: 0,
+        y: 0,
+        left_mouse_down: false,
+        left_mouse_pressed: false,
+    };
 
     // spawning random particles
     let mut colonists: Vec<Colonist> = Vec::with_capacity(NUM_COLONISTS as usize);
@@ -55,12 +67,10 @@ fn main() -> Result<(), Error> {
             x: 0.0,
             y: 0.0,
             stress: 0.0,
-   
             in_transit: false,
             move_speed: 55.0,
             path: vec![(0, 0)],
             path_step: 0,
-
         };
         // p.pick_random_dest(&mut rng, &world);
         colonists.push(p);
@@ -114,6 +124,16 @@ fn main() -> Result<(), Error> {
                         elwt.exit();
                         return;
                     }
+                    if let Some((x, y)) = input.cursor() {
+                        
+                        mouse.x = x as u64 ;
+                        mouse.y = y  as u64;
+                    }
+                    // left mouse button down
+                    mouse.left_mouse_down = input.mouse_held(MouseButton::Left);
+                    // left mouse button pressed
+                    mouse.left_mouse_pressed = input.mouse_pressed(MouseButton::Left);
+                    // closes app
                 }
 
                 // Draw the current frame
@@ -144,6 +164,15 @@ fn main() -> Result<(), Error> {
                     let start = Instant::now();
                     world.draw(pixels.frame_mut(), &colonists, &[0x00, 0x44, 0x00, 0xff]);
                     draw_duration += start.elapsed();
+
+
+
+                    if mouse.left_mouse_down{
+                        print!("{:?}", world.tile_from_coordinates(mouse.x,mouse.y))
+                
+                    }
+
+
 
                     let mut out = io::stdout().lock();
                     write!(
