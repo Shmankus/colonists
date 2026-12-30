@@ -7,10 +7,10 @@ pub struct Colonist {
     pub size: u64,
     pub stress: f64,
     pub in_transit: bool,
-
     pub move_speed: f64, // pixels per second
     pub path: Vec<(usize, usize)>,
     pub path_step: usize,
+    pub food: i16,
 }
 
 fn step_toward(current: (f64, f64), target: (u64, u64), speed: f64) -> (f64, f64) {
@@ -107,19 +107,20 @@ impl Colonist {
         }
     }
 
-    pub fn live(&mut self, dt: f64, rng: &mut rand::prelude::ThreadRng, world: &World) {
+    pub fn live(&mut self, dt: f64, rng: &mut rand::prelude::ThreadRng, world: &World, tick: u32) {
         // Find and begin a new path when the colonist is not already traveling.
+
+        if tick % 60 == 0 {
+            self.food -= 1;
+        }
+
         if !self.in_transit {
             while true {
                 print!("{:?}", self.path);
 
-                let valid_tile = world
-                    .find_random_walkable(rng)
-                    .unwrap_or(&world.tiles[0]);
-                let path = world.find_path(
-                    self.get_tile_coords(world),
-                    (valid_tile.x, valid_tile.y),
-                );
+                let valid_tile = world.find_random_walkable(rng).unwrap_or(&world.tiles[0]);
+                let path =
+                    world.find_path(self.get_tile_coords(world), (valid_tile.x, valid_tile.y));
                 if path.is_some() {
                     self.path = path.unwrap();
 

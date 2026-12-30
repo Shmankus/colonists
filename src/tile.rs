@@ -5,7 +5,8 @@ pub enum TileKind {
     #[weight(3)]
     Grass,
     Mud,
-    Wall,
+    Mountain,
+    Food,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +33,8 @@ impl Tile {
         match self.kind {
             TileKind::Grass => [0x00, 0x55, 0x00, 0xff],
             TileKind::Mud => [0x22, 0x22, 0x00, 0xff],
-            TileKind::Wall => [0x00, 0x00, 0x00, 0xff],
+            TileKind::Mountain => [0x00, 0x00, 0x00, 0xff],
+            TileKind::Food => [0x33, 0x00, 0x00, 0xff],
         }
     }
 
@@ -44,7 +46,8 @@ impl Tile {
         match self.kind {
             TileKind::Grass => 1.0,
             TileKind::Mud => 0.5,
-            TileKind::Wall => 1.0,
+            TileKind::Mountain => 1.0,
+            TileKind::Food => 0.75,
         }
     }
 }
