@@ -61,20 +61,22 @@ fn main() -> Result<(), Error> {
     let max_x = (world.window_width as f64 - size as f64).max(0.0);
     let max_y = (world.window_height as f64 - size as f64).max(0.0);
 
-    for _ in 0..NUM_COLONISTS {
-        let mut p = Colonist {
-            size,
-            x: 0.0,
-            y: 0.0,
-            stress: 0.0,
-            in_transit: false,
-            move_speed: 55.0,
-            path: vec![(0, 0)],
-            path_step: 0,
-        };
-        // p.pick_random_dest(&mut rng, &world);
-        colonists.push(p);
-    }
+
+    let valid_tile = world.find_random_walkable(&mut rng).unwrap_or(&world.tiles[0]);
+
+    let mut p = Colonist {
+        size,
+        x: (valid_tile.x as u64 * (world.window_width/world.cols)) as f64,
+        y: (valid_tile.y as u64 * (world.window_height/world.rows)) as f64,
+        stress: 0.0,
+        in_transit: false,
+        move_speed: 55.0,
+        path: vec![(0, 0)],
+        path_step: 0,
+    };
+    // p.pick_random_dest(&mut rng, &world);
+    colonists.push(p);
+
     println!("Particles Spawned: {}", colonists.len());
 
     env_logger::init();

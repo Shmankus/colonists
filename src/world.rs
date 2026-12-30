@@ -1,6 +1,7 @@
 use crate::colonist::Colonist;
 use crate::tile::{Tile, TileKind};
 use enum_derived::Rand;
+use rand::RngExt;
 use std::collections::HashSet;
 const WIDTH: u64 = 1000;
 const HEIGHT: u64 = 1000;
@@ -71,10 +72,16 @@ impl World {
         );
     }
 
-    // pub fn find_random_walkable(&mut self, rng: &mut rand::prelude::ThreadRng) {
-    //     let mut set: HashSet<usize> = HashSet::new();
-    //     while true {}
-    // }
+    pub fn find_random_walkable(&self, rng: &mut rand::prelude::ThreadRng) -> Option<&Tile> {
+        while true {
+            let target = rng.random_range(0..self.tiles.len());
+            if self.tiles[target].is_walkable(){
+                return Some(&self.tiles[target]);
+            }
+        }
+
+        return None;
+    }
 
     pub fn randomize_world(&mut self) {
         for tile in &mut self.tiles {
