@@ -66,7 +66,7 @@ fn main() -> Result<(), Error> {
     let mut colonists: Vec<Colonist> = Vec::with_capacity(NUM_COLONISTS as usize);
     let tile_width = world.window_width / world.cols;
     let tile_height = world.window_height / world.rows;
-    let size = tile_width.min(tile_height);
+    let size = (tile_width.min(tile_height) as f64 * 0.2) as u64;
 
     let max_x = (world.window_width as f64 - size as f64).max(0.0);
     let max_y = (world.window_height as f64 - size as f64).max(0.0);
@@ -83,9 +83,10 @@ fn main() -> Result<(), Error> {
             stress: 0.0,
             in_transit: false,
             move_speed: 55.0,
+            effective_speed: 55.0,
             path: vec![(0, 0)],
             path_step: 0,
-            food: 20,
+            food: 100,
             alive: true,
         };
         // p.pick_random_dest(&mut rng, &world);
@@ -191,9 +192,11 @@ fn main() -> Result<(), Error> {
                     let mut out = io::stdout().lock();
                     write!(
                         out,
-                        "\r\x1b  [Tick {:.2}|",
+                        "\r\x1b  [Tick {:.2} | Effective_Speed {:.2} |  Food {:.2}]",
                         // physics_steps,
                         tick,
+                        colonists[0].effective_speed,
+                        colonists[0].food,
                     )
                     .ok();
                     let _ = out.flush();

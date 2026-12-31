@@ -157,8 +157,8 @@ impl World {
 
         // Draw each particle's box (clamped to screen bounds)
         for p in particles.iter() {
-            let px = p.x.max(0.0) as usize;
-            let py = p.y.max(0.0) as usize;
+            let px = p.x.max(0.0) as usize + ((tile_w as u64 - p.size)/2) as usize;
+            let py = p.y.max(0.0) as usize + ((tile_h as u64 - p.size)/2) as usize;
             let size = p.size.max(0) as usize;
 
             let x_start = px.min(w);
@@ -303,11 +303,14 @@ impl World {
                 let nx = x as isize + dx;
                 let ny = y as isize + dy;
 
-                if nx >= 0 && ny >= 0 && (nx as usize) < self.cols as usize && (ny as usize) < self.rows as usize {
+                if nx >= 0
+                    && ny >= 0
+                    && (nx as usize) < self.cols as usize
+                    && (ny as usize) < self.rows as usize
+                {
                     let nx = nx as usize;
                     let ny = ny as usize;
                     let next_idx = to_idx(nx, ny);
-
 
                     // Walkable if not visited and not a wall (1)
                     if !visited[next_idx] && self.tiles[next_idx].is_walkable() {

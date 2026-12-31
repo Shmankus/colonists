@@ -1,3 +1,4 @@
+use crate::TileKind;
 use crate::World;
 use rand::RngExt;
 #[derive(Clone, PartialEq)]
@@ -8,6 +9,7 @@ pub struct Colonist {
     pub stress: f64,
     pub in_transit: bool,
     pub move_speed: f64, // pixels per second
+    pub effective_speed: f64, // pixels per second
     pub path: Vec<(usize, usize)>,
     pub path_step: usize,
     pub food: i16,
@@ -53,7 +55,7 @@ impl Colonist {
             return;
         };
 
-        //Calculate current occupying tile speed based on 4 corners of the colonist's position.
+        //Calculate current occupying tile speed based on 4 corners of the colonist's position. // fix corner detection on non-tile sized npcs
         let tile_w = (world.window_width / world.cols) as f64;
         let tile_h = (world.window_height / world.rows) as f64;
         // top left
@@ -83,6 +85,7 @@ impl Colonist {
                 .min(speed_mod_tr)
                 .min(speed_mod_bl)
                 .min(speed_mod_br);
+        self.effective_speed = speed / dt;
 
         // Calculate the tile's pixel-space target and move toward it for this frame.
         let target = (
@@ -122,13 +125,20 @@ impl Colonist {
         if !self.in_transit {
             while true {
                 print!("{:?}", self.path);
-
                 let valid_tile = world.find_random_walkable(rng).unwrap_or(&world.tiles[0]);
-                let path =
+                let mut path =
                     world.find_path(self.get_tile_coords(world), (valid_tile.x, valid_tile.y));
+
+                if self.food < 50 {
+                    let food_tile = world
+                        .find_nearest_tile_type(self.get_tile_coords(world), TileKind::Food)
+                        .unwrap_or((0, 0));
+                    path = world.find_path(self.get_tile_coords(world), (food_tile.0, food_tile.1));
+                } else {
+                }
+
                 if path.is_some() {
                     self.path = path.unwrap();
-
                     self.path_step = 0;
                     self.in_transit = true;
                     return;
