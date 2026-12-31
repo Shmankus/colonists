@@ -11,6 +11,7 @@ pub struct Colonist {
     pub path: Vec<(usize, usize)>,
     pub path_step: usize,
     pub food: i16,
+    pub alive: bool,
 }
 
 fn step_toward(current: (f64, f64), target: (u64, u64), speed: f64) -> (f64, f64) {
@@ -109,6 +110,10 @@ impl Colonist {
 
     pub fn live(&mut self, dt: f64, rng: &mut rand::prelude::ThreadRng, world: &World, tick: u32) {
         // Find and begin a new path when the colonist is not already traveling.
+
+        if self.food <= 0 {
+            self.alive = false;
+        }
 
         if tick % 60 == 0 {
             self.food -= 1;

@@ -34,12 +34,12 @@ impl Tile {
             TileKind::Grass => [0x00, 0x55, 0x00, 0xff],
             TileKind::Mud => [0x22, 0x22, 0x00, 0xff],
             TileKind::Mountain => [0x00, 0x00, 0x00, 0xff],
-            TileKind::Food => [0x33, 0x00, 0x00, 0xff],
+            TileKind::Food => [0xff, 0x00, 0x00, 0xff],
         }
     }
 
     pub const fn is_walkable(&self) -> bool {
-        matches!(self.kind, TileKind::Grass | TileKind::Mud)
+        matches!(self.kind, TileKind::Grass | TileKind::Mud | TileKind::Food)
     }
 
     pub const fn speed_modifier(&self) -> f64 {

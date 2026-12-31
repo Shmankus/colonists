@@ -3,13 +3,27 @@ use crate::tile::{Tile, TileKind};
 use enum_derived::Rand;
 use rand::RngExt;
 use std::collections::HashSet;
+
+use std::collections::VecDeque;
+
 const WIDTH: u64 = 1000;
 const HEIGHT: u64 = 1000;
 
-const TILE_SIZE: u64 = 5;
+const TILE_SIZE: u64 = 30;
 
 const HOR_TILES: u64 = WIDTH / TILE_SIZE;
 const VER_TILES: u64 = HEIGHT / TILE_SIZE;
+
+const DIRS_8: [(isize, isize); 8] = [
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+    (-1, 0),
+    (1, 0),
+    (-1, 1),
+    (0, 1),
+    (1, 1),
+];
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -262,5 +276,48 @@ impl World {
         let dy = a.1.abs_diff(b.1) as u32;
         let (min, max) = if dx < dy { (dx, dy) } else { (dy, dx) };
         14 * min + 10 * (max - min)
+    }
+
+    pub fn find_nearest_tile_type(
+        &self,
+        start: (usize, usize),
+        target: TileKind,
+    ) -> Option<(usize, usize)> {
+        let to_idx = |x: usize, y: usize| y * self.cols as usize + x;
+
+        let mut queue = VecDeque::new();
+        let mut visited = vec![false; self.cols as usize * self.rows as usize];
+
+        visited[to_idx(start.0, start.1)] = true;
+        queue.push_back(start);
+
+        while let Some((x, y)) = queue.pop_front() {
+            let curr_idx = to_idx(x, y);
+
+            // Return the coordinates immediately on the first match
+            if self.tiles[curr_idx].kind == target {
+                return Some((x, y));
+            }
+
+            for (dx, dy) in DIRS_8 {
+                let nx = x as isize + dx;
+                let ny = y as isize + dy;
+
+                if nx >= 0 && ny >= 0 && (nx as usize) < self.cols as usize && (ny as usize) < self.rows as usize {
+                    let nx = nx as usize;
+                    let ny = ny as usize;
+                    let next_idx = to_idx(nx, ny);
+
+
+                    // Walkable if not visited and not a wall (1)
+                    if !visited[next_idx] && self.tiles[next_idx].is_walkable() {
+                        visited[next_idx] = true;
+                        queue.push_back((nx, ny));
+                    }
+                }
+            }
+        }
+
+        None
     }
 }

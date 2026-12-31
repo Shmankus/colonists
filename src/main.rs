@@ -16,6 +16,7 @@ use winit::window::Window;
 use winit_input_helper::WinitInputHelper;
 
 mod tile;
+use tile::TileKind;
 
 mod colonist;
 use colonist::Colonist;
@@ -44,6 +45,15 @@ fn main() -> Result<(), Error> {
     let mut rng: rand::prelude::ThreadRng = rand::rng();
     let mut world = World::new();
     world.randomize_world();
+
+    let closest = world
+        .find_nearest_tile_type(
+            ((world.cols / 2) as usize, (world.rows / 2) as usize),
+            TileKind::Food,
+        )
+        .unwrap();
+
+    println!("Closest food from center is: {:?}", closest);
 
     let mut mouse = Mouse {
         x: 0,
@@ -75,7 +85,8 @@ fn main() -> Result<(), Error> {
             move_speed: 55.0,
             path: vec![(0, 0)],
             path_step: 0,
-            food: 100,
+            food: 20,
+            alive: true,
         };
         // p.pick_random_dest(&mut rng, &world);
         colonists.push(p);
@@ -133,7 +144,7 @@ fn main() -> Result<(), Error> {
                     }
                     if let Some((x, y)) = input.cursor() {
                         mouse.x = x as u64;
-                        mouse.y = y  as u64;
+                        mouse.y = y as u64;
                     }
                     // left mouse button down
                     mouse.left_mouse_down = input.mouse_held(MouseButton::Left);
@@ -163,28 +174,26 @@ fn main() -> Result<(), Error> {
                             p.live(dt, &mut rng, &world, tick);
                         }
                         world_physics_time += start.elapsed();
-                        tick+=1;
+                        tick += 1;
                         accumulator -= PHYSICS_DT;
                     }
 
                     let start = Instant::now();
-                    world.draw(pixels.frame_mut(),&colonists,&[0x00, 0x44, 0x00, 0xff]);
+                    world.draw(pixels.frame_mut(), &colonists, &[0x00, 0x44, 0x00, 0xff]);
                     draw_duration += start.elapsed();
-                    if mouse.left_mouse_pressed{
-                        print!("{:?}", world.tile_from_coordinates(mouse.x,mouse.y)); 
-
+                    if mouse.left_mouse_pressed {
+                        print!("{:?}", world.tile_from_coordinates(mouse.x, mouse.y));
                     }
 
-
+                    // removes dead from vector
+                    colonists.retain(|colonist| colonist.alive);
 
                     let mut out = io::stdout().lock();
                     write!(
                         out,
-                        "\r\x1b[ Food: {:.2} |  Tick {:.2}|",
-                        // physics_steps, 
-                        colonists[0].food,
+                        "\r\x1b  [Tick {:.2}|",
+                        // physics_steps,
                         tick,
-
                     )
                     .ok();
                     let _ = out.flush();
